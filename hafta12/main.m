@@ -4,39 +4,65 @@ pkg load optim;
 
 load fisheriris;
 
-Y = meas(1:50,1);
-X = meas(1:50,2);
+% İlk 50 veriyi (Setosa türü) alıyoruz
+Y = meas(1:50,1); % Sepal Length
+X = meas(1:50,2); % Sepal Width
 
-indeks=~isnan(X) & ~isnan(Y);
-X=X(indeks);
-Y=Y(indeks);
-scatter(X,Y,'m','filled');
+% NaN temizliği
+indeks = ~isnan(X) & ~isnan(Y);
+X = X(indeks);
+Y = Y(indeks);
+
+% Gerçek veriyi çizelim
+scatter(X, Y, 'm', 'filled');
 hold on;
+grid on;
 
-meanX=mean(X);
-meanY=mean(Y);
-n=length(X);
+% Pürüzsüz çizim için X ekseni test verisi (predict gibi kullanacağız)
+xe = linspace(min(X), max(X), 1000)';
 
-sxy = sum((X-meanX).*(Y-meanY));
-sx = sqrt(sum((X-meanX).^2));
-sy = sqrt(sum((Y-meanY).^2));
-r  = sxy/(sx*sy);
+%% 1. DOĞRUSAL MODEL (leasqr ile)
+% Modellerimizi tanımlıyoruz: leasqr fonksiyonu @(x, p) formatını kabul eder.
+dogrusal_model = @(x, p) p(1) + p(2) * x;
+pbas_dogrusal = [1; 1];
 
-b1tah = sxy/sx^2;
-b0tah=meanY-b1tah*meanX;
-Ytah = b0tah+b1tah*X;
-plot(X,Ytah,'r', 'linewidth',2);
+% leasqr kullanımı: [f, beta] döner. beta bizim optimize parametrelerimizdir.
+[~, beta_dogrusal] = leasqr(X, Y, pbas_dogrusal, dogrusal_model);
 
-% polinomial model
-parpol = polyfit(X,Y,2);
-ytah = polyval(parpol,X);
-plot(X,ytah,'g', 'linewidth',2);
+% predict yerine fonksiyonu xe ile doğrudan çalıştırıyoruz
+ytah_dogrusal = dogrusal_model(xe, beta_dogrusal);
+plot(xe, ytah_dogrusal, 'r', 'linewidth', 2);
 
-% kuvvet modeli
-kuvmfonk1 = @(p, x) p(1) * (x.^p(2));
-pbas1 = [4; 0.1];
-beta1 = lsqcurvefit(kuvmfonk1, pbas1, X, Y);
-ytah2_plot = kuvmfonk1(beta1, X);
-plot(X, ytah2_plot, "b", "linewidth", 2);
-legend('data','dogrusal','polinom','kuvvet');
+
+%% 2. POLİNOMİAL MODEL (Derece: 2)
+polinom_model = @(x, p) p(1) + p(2) * x + p(3) * (x.^2);
+pbas_polinom = [1; 1; 1];
+
+[~, beta_polinom] = leasqr(X, Y, pbas_polinom, polinom_model);
+ytah_polinom = polinom_model(xe, beta_polinom);
+plot(xe, ytah_polinom, 'g', 'linewidth', 2);
+
+
+%% 3. KUVVET MODELİ
+kuvvet_model = @(x, p) p(1) * (x.^p(2));
+pbas_kuvvet = [4; 0.1];
+
+[~, beta_kuvvet] = leasqr(X, Y, pbas_kuvvet, kuvvet_model);
+ytah_kuvvet = kuvvet_model(xe, beta_kuvvet);
+plot(xe, ytah_kuvvet, 'b', 'linewidth', 2);
+
+
+%% Grafiği Tamamlama
+legend('Data', 'Dogrusal (leasqr)', 'Polinom (leasqr)', 'Kuvvet (leasqr)', 'Location', 'NorthWest');
+title('Fisheriris Setosa - Octave leasqr Modelleri');
+xlabel('Sepal Width');
+ylabel('Sepal Length');
+
+
+%% Bulunan Parametreleri Konsola Yazdırma (Özet Bilgi)
+fprintf('\n=== OPTİMİZE EDİLMİŞ PARAMETRELER (BETA DEĞERLERİ) ===\n');
+fprintf('Dogrusal Model (b0, b1)   : [%.4f, %.4f]\n', beta_dogrusal(1), beta_dogrusal(2));
+fprintf('Polinom Modeli (b0,b1,b2) : [%.4f, %.4f, %.4f]\n', beta_polinom(1), beta_polinom(2), beta_polinom(3));
+fprintf('Kuvvet Modeli (b0, b1)    : [%.4f, %.4f]\n', beta_kuvvet(1), beta_kuvvet(2));
+
 
