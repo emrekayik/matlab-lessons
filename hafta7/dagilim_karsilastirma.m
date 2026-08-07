@@ -1,4 +1,6 @@
-clc;clear all;close;
+clear all;
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'lib'));
+ortam_hazirla('statistics');
 
 n=1000;
 x=exprnd(10,1,n);

@@ -1,9 +1,11 @@
-pkg load io;
-pkg load statistics;
+clear all;
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'lib'));
+ortam_hazirla('io', 'statistics');
 
 graphics_toolkit('qt') % Mac için en önerilen görselleştirme motoru
+
 % dosya okuma
-[num, txt, raw] = xlsread('/Users/emre/Documents/src/matlab/odev1/veri1.xlsx');
+[num, txt, raw] = veri_oku('veri1.xlsx', fileparts(mfilename('fullpath')));
 disp(raw);
 
 % basliklar
@@ -26,39 +28,12 @@ kiz_sayisi = sum(kiz_idx);
 veriler = [erkek_sayisi, kiz_sayisi];
 etiketler = {['Erkek: ', num2str(erkek_sayisi)], ['Kiz: ', num2str(kiz_sayisi)]};
 
-
-% --- GENEL ÖZET İSTATİSTİKLER ---
-disp('--- Genel Özet İstatistikler ---');
 ders_adlari = {'Çalışma Süresi', 'Matematik', 'Fizik', 'Edebiyat'};
-stats = statistics(notlar_matrisi);
 
-for i = 1:4
-    fprintf('\n[%s] İstatistikleri:\n', ders_adlari{i});
-    fprintf('  Min: %.2f | 1. Çeyrek: %.2f | Medyan: %.2f | 3. Çeyrek: %.2f | Maks: %.2f\n', ...
-            stats(1,i), stats(2,i), stats(3,i), stats(4,i), stats(5,i));
-    fprintf('  Ortalama: %.2f | Std Sapma: %.2f\n', stats(6,i), stats(7,i));
-end
-
-% --- CİNSİYETE GÖRE ÖZET İSTATİSTİKLER ---
-disp('--- Erkek Özet İstatistikleri ---');
-stats_e = statistics(notlar_matrisi(erkek_idx, :));
-
-for i = 1:4
-    fprintf('\n[%s] İstatistikleri (Erkek):\n', ders_adlari{i});
-    fprintf('  Min: %.2f | 1. Çeyrek: %.2f | Medyan: %.2f | 3. Çeyrek: %.2f | Maks: %.2f\n', ...
-            stats_e(1,i), stats_e(2,i), stats_e(3,i), stats_e(4,i), stats_e(5,i));
-    fprintf('  Ortalama: %.2f | Std Sapma: %.2f\n', stats_e(6,i), stats_e(7,i));
-end
-
-disp('--- Kız Özet İstatistikleri ---');
-stats_k = statistics(notlar_matrisi(kiz_idx, :));
-
-for i = 1:4
-    fprintf('\n[%s] İstatistikleri (Kız):\n', ders_adlari{i});
-    fprintf('  Min: %.2f | 1. Çeyrek: %.2f | Medyan: %.2f | 3. Çeyrek: %.2f | Maks: %.2f\n', ...
-            stats_k(1,i), stats_k(2,i), stats_k(3,i), stats_k(4,i), stats_k(5,i));
-    fprintf('  Ortalama: %.2f | Std Sapma: %.2f\n', stats_k(6,i), stats_k(7,i));
-end
+% --- ÖZET İSTATİSTİKLER (GENEL VE CİNSİYETE GÖRE) ---
+stats   = ozet_istatistik_yazdir(notlar_matrisi, ders_adlari, 'Genel');
+stats_e = ozet_istatistik_yazdir(notlar_matrisi(erkek_idx, :), ders_adlari, 'Erkek');
+stats_k = ozet_istatistik_yazdir(notlar_matrisi(kiz_idx, :), ders_adlari, 'Kız');
 
 % 1. cinsiyet pasta grafiği
 figure(1);
@@ -66,7 +41,7 @@ pie(veriler, etiketler);
 title('Sinif Cinsiyet Dagilimi');
 legend('Erkek', 'Kiz', 'Location', 'northeastoutside');
 shg;
-print('cinsiyet_pasta_grafiği.png', '-dpng', '-r300');
+grafik_kaydet('cinsiyet_pasta_grafiği.png');
 
 % 2. GENEL not ortalamaları bar grafiği
 figure(2);
@@ -77,7 +52,7 @@ title('Genel Ders ve Çalışma Süresi Ortalamaları');
 ylabel('Ortalama Değer');
 grid on;
 shg;
-print('genel_ortalamalar_bar_grafiği.png', '-dpng', '-r300');
+grafik_kaydet('genel_ortalamalar_bar_grafiği.png');
 
 % 2.1 CİNSİYETE GÖRE not ortalamaları bar grafiği
 figure(3);
@@ -89,7 +64,7 @@ ylabel('Ortalama Değer');
 legend('Erkek', 'Kız', 'Location', 'northeast');
 grid on;
 shg;
-print('cinsiyet_ortalamalar_bar.png', '-dpng', '-r300');
+grafik_kaydet('cinsiyet_ortalamalar_bar.png');
 
 % sayısal değişkenler
 cs  = num(:, 3); % 3. sütundaki CS değerleri
@@ -97,148 +72,62 @@ mat = num(:, 4); % 4. sütundaki Mat notları
 fiz = num(:, 5); % 5. sütundaki Fiz notları
 ed  = num(:, 6); % 6. sütundaki Ed notları
 
+hist_renkleri = {'b', 'r', 'g', 'm'};
+hist_x_etiketleri = {'Not', 'Not', 'Not', 'Çalışma Süresi'};
+
 % 3. GENEL histogramlar
 figure(4);
-
-% 1. Matematik Histogramı (Sol Üst)
-subplot(2, 2, 1);
-hist(mat, 10, 'FaceColor', 'b');
-title('Genel Matematik Notları');
-xlabel('Not'); ylabel('Frekans');
-grid on;
-
-% 2. Fizik Histogramı (Sağ Üst)
-subplot(2, 2, 2);
-hist(fiz, 10, 'FaceColor', 'r');
-title('Genel Fizik Notları');
-xlabel('Not'); ylabel('Frekans');
-grid on;
-
-% 3. Edebiyat Histogramı (Sol Alt)
-subplot(2, 2, 3);
-hist(ed, 10, 'FaceColor', 'g');
-title('Genel Edebiyat Notları');
-xlabel('Not'); ylabel('Frekans');
-grid on;
-
-% 4. Calisma Süresi Histogramı (Sağ Alt)
-subplot(2, 2, 4);
-hist(cs, 10, 'FaceColor', 'm');
-title('Genel Çalışma Süresi');
-xlabel('Çalışma Süresi'); ylabel('Frekans');
-grid on;
+histogram_paneli({mat, fiz, ed, cs}, ...
+    {'Genel Matematik Notları', 'Genel Fizik Notları', 'Genel Edebiyat Notları', 'Genel Çalışma Süresi'}, ...
+    hist_renkleri, hist_x_etiketleri);
 shg;
-print('genel_histogramlar.png', '-dpng', '-r300');
+grafik_kaydet('genel_histogramlar.png');
 
 % 3.1 Erkek Histogramlar
 figure(5);
-subplot(2, 2, 1); hist(mat(erkek_idx), 10, 'FaceColor', 'b'); title('Matematik (Erkek)'); xlabel('Not'); ylabel('Frekans'); grid on;
-subplot(2, 2, 2); hist(fiz(erkek_idx), 10, 'FaceColor', 'r'); title('Fizik (Erkek)'); xlabel('Not'); ylabel('Frekans'); grid on;
-subplot(2, 2, 3); hist(ed(erkek_idx), 10, 'FaceColor', 'g'); title('Edebiyat (Erkek)'); xlabel('Not'); ylabel('Frekans'); grid on;
-subplot(2, 2, 4); hist(cs(erkek_idx), 10, 'FaceColor', 'm'); title('Çalışma Süresi (Erkek)'); xlabel('Saat'); ylabel('Frekans'); grid on;
+histogram_paneli({mat(erkek_idx), fiz(erkek_idx), ed(erkek_idx), cs(erkek_idx)}, ...
+    {'Matematik (Erkek)', 'Fizik (Erkek)', 'Edebiyat (Erkek)', 'Çalışma Süresi (Erkek)'}, ...
+    hist_renkleri, {'Not', 'Not', 'Not', 'Saat'});
 shg;
-print('histogramlar_erkek.png', '-dpng', '-r300');
+grafik_kaydet('histogramlar_erkek.png');
 
 % 3.2 Kız Histogramlar
 figure(6);
-subplot(2, 2, 1); hist(mat(kiz_idx), 10, 'FaceColor', 'b'); title('Matematik (Kız)'); xlabel('Not'); ylabel('Frekans'); grid on;
-subplot(2, 2, 2); hist(fiz(kiz_idx), 10, 'FaceColor', 'r'); title('Fizik (Kız)'); xlabel('Not'); ylabel('Frekans'); grid on;
-subplot(2, 2, 3); hist(ed(kiz_idx), 10, 'FaceColor', 'g'); title('Edebiyat (Kız)'); xlabel('Not'); ylabel('Frekans'); grid on;
-subplot(2, 2, 4); hist(cs(kiz_idx), 10, 'FaceColor', 'm'); title('Çalışma Süresi (Kız)'); xlabel('Saat'); ylabel('Frekans'); grid on;
+histogram_paneli({mat(kiz_idx), fiz(kiz_idx), ed(kiz_idx), cs(kiz_idx)}, ...
+    {'Matematik (Kız)', 'Fizik (Kız)', 'Edebiyat (Kız)', 'Çalışma Süresi (Kız)'}, ...
+    hist_renkleri, {'Not', 'Not', 'Not', 'Saat'});
 shg;
-print('histogramlar_kiz.png', '-dpng', '-r300');
+grafik_kaydet('histogramlar_kiz.png');
 
 % 4. GENEL notlar için box-plotlar
 figure(7);
-boxplot(notlar_matrisi(:, 2:4)); % Sadece Matematik, Fizik, Edebiyat
-set(gca, 'xtick', 1:3, 'xticklabel', ders_adlari(2:4));
-title('Genel Ders Notları - Box Plot');
-ylabel('Notlar (0-100)');
-grid on;
+boxplot_paneli(notlar_matrisi(:, 2:4), ders_adlari(2:4), 'Genel Ders Notları - Box Plot');
 shg;
-print('genel_notlar_boxplot.png', '-dpng', '-r300');
+grafik_kaydet('genel_notlar_boxplot.png');
 
 % 4.1 CİNSİYETE GÖRE notlar için box-plotlar
 figure(8);
 subplot(1, 2, 1);
-boxplot(notlar_matrisi(erkek_idx, 2:4));
-set(gca, 'xtick', 1:3, 'xticklabel', ders_adlari(2:4));
-title('Erkek Ders Notları');
-ylabel('Notlar (0-100)');
-grid on;
-
+boxplot_paneli(notlar_matrisi(erkek_idx, 2:4), ders_adlari(2:4), 'Erkek Ders Notları');
 subplot(1, 2, 2);
-boxplot(notlar_matrisi(kiz_idx, 2:4));
-set(gca, 'xtick', 1:3, 'xticklabel', ders_adlari(2:4));
-title('Kız Ders Notları');
-ylabel('Notlar (0-100)');
-grid on;
-
+boxplot_paneli(notlar_matrisi(kiz_idx, 2:4), ders_adlari(2:4), 'Kız Ders Notları');
 shg;
-print('cinsiyet_notlar_boxplot.png', '-dpng', '-r300');
+grafik_kaydet('cinsiyet_notlar_boxplot.png');
+
+sacilim_basliklari = {'Genel Çalışma Süresi & Mat', 'Genel Çalışma Süresi & Fiz', 'Genel Çalışma Süresi & Ed'};
+sacilim_y_etiketleri = {'Mat Notu', 'Fiz Notu', 'Ed Notu'};
 
 % 5. GENEL Çalışma Süresi ve Notlar Saçılım Grafikleri
 figure(9);
-
-% Çalışma Süresi vs. Matematik (Sol)
-subplot(1, 3, 1);
-scatter(cs, mat, 5, 'b', 'filled');
-title('Genel Çalışma Süresi & Mat');
-xlabel('Çalışma Süresi');
-ylabel('Mat Notu');
-grid on;
-
-% Çalışma Süresi vs. Fizik (Orta)
-subplot(1, 3, 2);
-scatter(cs, fiz, 5, 'r', 'filled');
-title('Genel Çalışma Süresi & Fiz');
-xlabel('Çalışma Süresi');
-ylabel('Fiz Notu');
-grid on;
-
-% Çalışma Süresi vs. Edebiyat (Sağ)
-subplot(1, 3, 3);
-scatter(cs, ed, 5, 'g', 'filled');
-title('Genel Çalışma Süresi & Ed');
-xlabel('Çalışma Süresi');
-ylabel('Ed Notu');
-grid on;
-
+sacilim_paneli(cs, {mat, fiz, ed}, sacilim_basliklari, 'Çalışma Süresi', ...
+    sacilim_y_etiketleri, {'b', 'r', 'g'});
 shg;
-print('genel_sacilim_grafikleri.png', '-dpng', '-r300');
+grafik_kaydet('genel_sacilim_grafikleri.png');
 
 % 5.1 CİNSİYETE GÖRE Çalışma Süresi ve Notlar Saçılım Grafikleri
 figure(10);
-
-% Çalışma Süresi vs. Matematik (Sol)
-subplot(1, 3, 1);
-scatter(cs(erkek_idx), mat(erkek_idx), 20, 'b', 'filled'); hold on;
-scatter(cs(kiz_idx), mat(kiz_idx), 20, 'r', 'filled'); hold off;
-title('Çalışma Süresi & Mat');
-xlabel('Çalışma Süresi');
-ylabel('Mat Notu');
-legend('Erkek', 'Kız');
-grid on;
-
-% Çalışma Süresi vs. Fizik (Orta)
-subplot(1, 3, 2);
-scatter(cs(erkek_idx), fiz(erkek_idx), 20, 'b', 'filled'); hold on;
-scatter(cs(kiz_idx), fiz(kiz_idx), 20, 'r', 'filled'); hold off;
-title('Çalışma Süresi & Fiz');
-xlabel('Çalışma Süresi');
-ylabel('Fiz Notu');
-legend('Erkek', 'Kız');
-grid on;
-
-% Çalışma Süresi vs. Edebiyat (Sağ)
-subplot(1, 3, 3);
-scatter(cs(erkek_idx), ed(erkek_idx), 20, 'b', 'filled'); hold on;
-scatter(cs(kiz_idx), ed(kiz_idx), 20, 'r', 'filled'); hold off;
-title('Çalışma Süresi & Ed');
-xlabel('Çalışma Süresi');
-ylabel('Ed Notu');
-legend('Erkek', 'Kız');
-grid on;
-
+gruplu_sacilim_paneli(cs, {mat, fiz, ed}, {erkek_idx, kiz_idx}, {'Erkek', 'Kız'}, ...
+    {'Çalışma Süresi & Mat', 'Çalışma Süresi & Fiz', 'Çalışma Süresi & Ed'}, ...
+    'Çalışma Süresi', sacilim_y_etiketleri, {'b', 'r'});
 shg;
-print('cinsiyet_sacilim_grafikleri.png', '-dpng', '-r300');
+grafik_kaydet('cinsiyet_sacilim_grafikleri.png');

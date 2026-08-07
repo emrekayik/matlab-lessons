@@ -1,5 +1,6 @@
-clc;clear all;close all;
-pkg load statistics;
+clear all;
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'lib'));
+ortam_hazirla('statistics');
 
 n=100;
 x=normrnd(170,5,n,1);

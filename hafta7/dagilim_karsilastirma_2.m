@@ -1,5 +1,6 @@
-clc;clear all;close;
-pkg load statistics;
+clear all;
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'lib'));
+ortam_hazirla('statistics');
 
 % a=10, b=3 olan n=1000 rasgele örneklem Weibull(a,b)
 % Weibull dağılımı için  örneklem dağılım fonk

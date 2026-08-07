@@ -1,26 +1,17 @@
-clc;clear all;close;
+clear all;
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'lib'));
+ortam_hazirla('statistics');
+
 n=100000;alfa=2;beta=10;
 x = gamrnd(alfa,beta,1,n);
-num_bins = 30;
-[nn, xx] = hist(x, num_bins);
-bin_width = xx(2) - xx(1);
-pdf_y = nn / (sum(nn) * bin_width);
 
-bar(xx, pdf_y, 1, 'facecolor', [0.2 0.6 0.8]);
-hold on;
+xe = ampirik_pdf_ciz(x, 30, [0.2 0.6 0.8]);
 
-xmin = min(x)
-xmax = max(x)
-xe=linspace(xmin,xmax,100);
+% ortalamadan hesaplanan üstel yoğunluk
 tetah=mean(x);
-fe=exppdf(xe,tetah);
-plot(xe,fe,'r','linewidth',2);
+plot(xe,exppdf(xe,tetah),'r','linewidth',2);
 
-expparth=mle(x,'distribution', 'Exponential');
-gamparth=mle(x,'distribution', 'Gamma');
-alfatah=gamparth(1);
-betatah=gamparth(2);
-fg=gampdf(xe,alfatah,betatah);
-fe2=exppdf(xe,expparth);
-plot(xe,fe2,'g','linewidth',2);
-
+% mle ile uydurulan dağılımlar
+parametreler = dagilim_uydur_ciz(x, xe, {'Exponential', 'Gamma'}, {'g', 'k'});
+expparth = parametreler{1};
+gamparth = parametreler{2};
