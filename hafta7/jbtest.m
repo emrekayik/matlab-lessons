@@ -31,8 +31,25 @@ function [LM,pval] = jbtest(X)
 % The implementation below uses the notation in D'Agostino et al (1990)
 % and Jarque & Bera (1987).
 
+% Input validation: fail loudly instead of returning silent NaNs.
+if nargin < 1
+    error('jbtest: input data X is required.');
+end
+if ~isnumeric(X) || isempty(X)
+    error('jbtest: X must be a non-empty numeric matrix.');
+end
+if ndims(X) > 2
+    error('jbtest: X must be a 2-D matrix, got %d dimensions.', ndims(X));
+end
+if any(~isfinite(X(:)))
+    error('jbtest: X contains NaN or Inf values.');
+end
+
 % Sample size
 n = size(X,1);
+if n < 2
+    error('jbtest: at least 2 observations per column are required, got %d.', n);
+end
 
 % === [SAMPLE MOMENTS] ====================================================
 
@@ -44,6 +61,10 @@ rme = repmat(me,[n 1]);
 m = cell(4,1);
 for k = 2:4,
     m{k} = (sum((X-rme).^k))./n;                                 % [Eqn  6]
+end
+
+if any(m{2} == 0)
+    error('jbtest: column(s) with zero variance; skewness and kurtosis are undefined.');
 end
 
 % Standardise the 3rd and 4th moments

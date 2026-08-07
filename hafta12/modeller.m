@@ -2,6 +2,26 @@ clc; clear all; close all;
 pkg load statistics;
 pkg load optim;
 
+% Yardımcı fonksiyonlar
+% (Octave betiklerinde fonksiyonlar kullanımdan önce tanımlanmalıdır)
+
+% Meshgrid çizimi için çoklu kuvvet modelini hesaplar
+function Y_fit = pbeta_yuzey(p, x1, x2)
+    Y_fit = p(1) * (x1.^p(2)) + p(3) * (x2.^p(4));
+end
+
+% lsqcurvefit çıkış bayrağını sessizce yutmamak için ortak kontrol
+function uydurma_kontrol(exitflag, beta, model_adi)
+    if exitflag <= 0
+        warning("lsqcurvefit:yakinsamaYok", ...
+            "%s modeli yakinsamadi (exitflag = %d); MSE karsilastirmasi yanlis olabilir.", ...
+            model_adi, exitflag);
+    end
+    if any(~isfinite(beta))
+        error("%s modeli sonlu olmayan parametre tahminleri uretti.", model_adi);
+    end
+end
+
 load carbig;
 
 Y = MPG;
@@ -13,6 +33,10 @@ indeks = ~isnan(x1) & ~isnan(x2) & ~isnan(Y);
 x1 = x1(indeks);
 x2 = x2(indeks);
 Y = Y(indeks);
+
+if isempty(Y)
+    error('NaN temizliği sonrası model uydurmak için veri kalmadı.');
+end
 
 n = length(Y);
 xe = linspace(min(x1), max(x1), 1000)'; % Sütun vektörü yaptık
@@ -41,7 +65,8 @@ MSE(1) = mean((Y - ytah1).^2);
 %% 2. Tekli Kuvvet Modeli
 kuvmfonk1 = @(p, x) p(1) * (x.^p(2));
 pbas1 = [100; -0.5]; % Beygir gücü arttıkça MPG düşeceği için üssü negatif başlattık
-beta1 = lsqcurvefit(kuvmfonk1, pbas1, x1, Y);
+[beta1, ~, ~, exitflag1] = lsqcurvefit(kuvmfonk1, pbas1, x1, Y);
+uydurma_kontrol(exitflag1, beta1, "Tekli Kuvvet");
 ytah2_plot = kuvmfonk1(beta1, xe);
 plot(xe, ytah2_plot, "g", "linewidth", 2);
 
@@ -51,7 +76,8 @@ MSE(2) = mean((Y - ytah2).^2);
 %% 3. Üstel Model
 ustmodel = @(p, x) p(1) * exp(-p(2) * x);
 pbas3 = [40; 0.01]; % Azalan üstel eğri için p(2) pozitif, formülde eksi var
-beta3 = lsqcurvefit(ustmodel, pbas3, x1, Y);
+[beta3, ~, ~, exitflag3] = lsqcurvefit(ustmodel, pbas3, x1, Y);
+uydurma_kontrol(exitflag3, beta3, "Ustel");
 ytah3_plot = ustmodel(beta3, xe);
 plot(xe, ytah3_plot, "m", "linewidth", 2);
 
@@ -78,7 +104,8 @@ X_girdi = [x1, x2];
 kuvmfonk2 = @(p, X) p(1) * (X(:,1).^p(2)) + p(3) * (X(:,2).^p(4));
 pbas2 = [100; -0.5; 100; -0.5]; % Başlangıç değerleri (4 parametre için)
 
-beta2 = lsqcurvefit(kuvmfonk2, pbas2, X_girdi, Y);
+[beta2, ~, ~, exitflag2] = lsqcurvefit(kuvmfonk2, pbas2, X_girdi, Y);
+uydurma_kontrol(exitflag2, beta2, "Coklu Kuvvet");
 
 % Modelin performans (tahmin) değerleri ve MSE hesaplaması
 ytah4 = kuvmfonk2(beta2, X_girdi);
@@ -101,9 +128,5 @@ fprintf("Ustel Model MSE          : %.4f\n", MSE(3));
 fprintf("Coklu Kuvvet Modeli MSE  : %.4f\n", MSE(4));
 
 MSE
-% Yardımcı fonksiyon (Meshgrid çizimi için çoklu kuvvet modelini hesaplar)
-function Y_fit = pbeta_yuzey(p, x1, x2)
-    Y_fit = p(1) * (x1.^p(2)) + p(3) * (x2.^p(4));
-end
 
 

@@ -2,8 +2,24 @@ pkg load io;
 pkg load statistics;
 
 graphics_toolkit('qt') % Mac için en önerilen görselleştirme motoru
-% dosya okuma
-[num, txt, raw] = xlsread('/Users/emre/Documents/src/matlab/odev1/veri1.xlsx');
+% dosya okuma (çalıştırılan dizine göre esneklik sağlandı)
+veri_dosyasi = 'veri1.xlsx';
+if ~exist(veri_dosyasi, 'file')
+    veri_dosyasi = fullfile('odev1', 'veri1.xlsx');
+end
+if ~exist(veri_dosyasi, 'file')
+    error('veri1.xlsx bulunamadı: betiği odev1 dizininden veya depo kökünden çalıştırınız.');
+end
+
+try
+    [num, txt, raw] = xlsread(veri_dosyasi);
+catch ME
+    error('%s okunamadı: %s', veri_dosyasi, ME.message);
+end
+
+if isempty(raw) || size(num, 2) < 6
+    error('%s beklenen 6 sütunu içermiyor (okunan sayısal sütun: %d).', veri_dosyasi, size(num, 2));
+end
 disp(raw);
 
 % basliklar
@@ -14,11 +30,28 @@ disp(basliklar);
 notlar_matrisi = num(:, 3:6);
 
 % cinsiyet
+if size(txt, 2) < 2 || size(txt, 1) < 2
+    error('%s içinde cinsiyet sütunu (2. sütun) bulunamadı.', veri_dosyasi);
+end
 cinsiyet = txt(2:end, 2);
+if numel(cinsiyet) ~= size(notlar_matrisi, 1)
+    error('Cinsiyet kayıt sayısı (%d) not satırı sayısı (%d) ile uyuşmuyor.', ...
+        numel(cinsiyet), size(notlar_matrisi, 1));
+end
 disp(cinsiyet)
 
 erkek_idx = strcmp(cinsiyet, 'e');
 kiz_idx = strcmp(cinsiyet, 'k');
+
+tanimsiz_idx = ~(erkek_idx | kiz_idx);
+if any(tanimsiz_idx)
+    error('Cinsiyet sütununda beklenmeyen değerler var (veri satırları: %s).', ...
+        mat2str(find(tanimsiz_idx)'));
+end
+if ~any(erkek_idx) || ~any(kiz_idx)
+    error('Cinsiyete göre karşılaştırma için her iki grupta da veri olmalı (erkek: %d, kız: %d).', ...
+        sum(erkek_idx), sum(kiz_idx));
+end
 
 erkek_sayisi = sum(erkek_idx);
 kiz_sayisi = sum(kiz_idx);

@@ -7,6 +7,9 @@ Y=MPG;
 indeks=~isnan(X) & ~isnan(Y);
 X=X(indeks);
 Y=Y(indeks);
+if length(Y) < 3
+    error('Basit regresyon için yeterli gözlem yok (NaN temizliği sonrası n = %d).', length(Y));
+end
 scatter(X,Y,'filled');
 hold on;
 
@@ -17,6 +20,9 @@ n=length(X);
 sxy = sum((X-meanX).*(Y-meanY));
 sx = sqrt(sum((X-meanX).^2));
 sy = sqrt(sum((Y-meanY).^2));
+if sx == 0 || sy == 0
+    error('X veya Y sabit (değişkenlik sıfır); korelasyon ve eğim tanımsız.');
+end
 r  = sxy/(sx*sy);
 
 b1tah = sxy/sx^2;
@@ -27,7 +33,7 @@ shg;
 
 ssr = sum((Ytah-meanY).^2);
 sse = sum((Y-Ytah).^2);
-sst = ssy
+sst = sy^2
 
 msr = ssr/1;
 mse = sse/(n-2);

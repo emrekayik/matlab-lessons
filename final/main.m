@@ -15,7 +15,19 @@ function main()
     end
 
     alanlar4 = fieldnames(veri4_struct);
+    if isempty(alanlar4)
+        error('Veri4.mat dosyası hiçbir değişken içermiyor.');
+    end
+
     y = veri4_struct.(alanlar4{1});
+    if ~isnumeric(y) || ~isvector(y) || isempty(y)
+        error('Veri4.mat içindeki "%s" değişkeni sayısal bir vektör değil.', alanlar4{1});
+    end
+    if any(~isfinite(y))
+        error('Veri serisi "%s" NaN veya Inf değerler içeriyor.', alanlar4{1});
+    end
+
+    y = y(:);
     N = length(y);
 
     %% a. Grafiklerin Çizdirilmesi (Zaman Serisi, ACF ve PACF)
@@ -69,7 +81,8 @@ function main()
         end
         fprintf('Grafikler PNG olarak başarıyla kaydedildi.\n');
     catch ME
-        fprintf('Grafik kaydedilemedi: %s\n', ME.message);
+        % Grafik kaydı analizin devamı için zorunlu değil; yine de uyarı olarak bildirilir.
+        warning('main:grafikKaydedilemedi', 'Grafik kaydedilemedi: %s', ME.message);
     end
 
     %% b. AR, MA ve ARMA Modellerinin AIC ile Analizi
@@ -97,18 +110,27 @@ function main()
             fprintf('%-10s Modeli -> AIC: %10.4f | LogL: %10.4f | Hata Var: %.4f\n', ...
                 model_isimleri{i}, AIC, logL, model_params.variance);
         catch ME
-            fprintf('%-10s Modeli hesaplanırken hata oluştu: %s\n', model_isimleri{i}, ME.message);
+            % Tek bir modelin başarısız olması diğerlerini engellemez; hata uyarı olarak yükseltilir.
+            warning('main:modelTahminHatasi', '%s modeli hesaplanamadı: %s', model_isimleri{i}, ME.message);
             AIC_Degerleri(i) = NaN;
         end
     end
 
     % En küçük AIC değerine sahip modelin bulunması
+    if all(isnan(AIC_Degerleri))
+        error('Hiçbir model tahmin edilemedi; AIC karşılaştırması yapılamıyor.');
+    end
+
     [en_kucuk_aic, en_uygun_idx] = min(AIC_Degerleri);
     fprintf('\n>>> EN UYGUN MODEL (En Küçük AIC): %s (AIC = %.4f) <<<\n', ...
         model_isimleri{en_uygun_idx}, en_kucuk_aic);
 
     % Seçilen en uygun modelin katsayılarının gösterilmesi
     secilen_model = Kaydedilen_Modeller{en_uygun_idx};
+    if isempty(secilen_model)
+        error('%s modeli için parametre tahminleri kaydedilmemiş.', model_isimleri{en_uygun_idx});
+    end
+
     fprintf('\n--- SEÇİLEN MODELİN PARAMETRE TAHMİNLERİ (%s) ---\n', model_isimleri{en_uygun_idx});
     fprintf('Sabit Terim (c)         : %.6f\n', secilen_model.constant);
 
@@ -125,7 +147,11 @@ function main()
     end
 
     fprintf('Hata Varyansı (sigma^2) : %.6f\n', secilen_model.variance);
-    fprintf('Optimizasyon Durumu     : %s\n', ifelse(secilen_model.exitflag > 0, 'Başarılı', 'Yakınsama Sağlanamadı'));
+    if secilen_model.exitflag > 0
+        fprintf('Optimizasyon Durumu     : Başarılı\n');
+    else
+        fprintf('Optimizasyon Durumu     : Yakınsama Sağlanamadı\n');
+    end
 end
 
 %% --- YARDIMCI FONKSİYONLAR ---
@@ -133,8 +159,15 @@ end
 % Otokorelasyon (ACF) hesaplama fonksiyonu
 function [r, lags] = my_autocorr(y, numlags)
     n = length(y);
+    if numlags >= n
+        error('my_autocorr: gecikme sayısı (%d) gözlem sayısından (%d) küçük olmalıdır.', numlags, n);
+    end
+
     y_mean = mean(y);
     y_var = sum((y - y_mean).^2);
+    if y_var == 0
+        error('my_autocorr: seri sabit (varyans sıfır), otokorelasyon tanımsız.');
+    end
     r = zeros(numlags + 1, 1);
     r(1) = 1; % Gecikme 0 otokorelasyonu her zaman 1'dir.
     for k = 1:numlags
@@ -156,6 +189,9 @@ function phi = my_parcorr(y, numlags)
     for k = 2:numlags
         num = r(k+1) - sum(a(k-1, 1:k-1) .* r(k:-1:2)');
         den = 1 - sum(a(k-1, 1:k-1) .* r(2:k)');
+        if den == 0 || ~isfinite(den)
+            error('my_parcorr: %d. gecikmede Durbin-Levinson özyinelemesi tanımsız (bölen = %g).', k, den);
+        end
         a(k, k) = num / den;
         for j = 1:k-1
             a(k, j) = a(k-1, j) - a(k, k) * a(k-1, k-j);
@@ -168,6 +204,9 @@ end
 function [params, logL, AIC] = fit_arima(y, p, q)
     N = length(y);
     m = max(p, q);
+    if N <= m + p + q + 1
+        error('fit_arima: ARMA(%d,%d) modeli için gözlem sayısı (%d) yetersiz.', p, q, N);
+    end
     
     % Başlangıç değerleri: Sabit terim serinin ortalaması, katsayılar 0
     param0 = [mean(y); zeros(p, 1); zeros(q, 1)];
@@ -177,6 +216,14 @@ function [params, logL, AIC] = fit_arima(y, p, q)
     
     % Fminsearch ile objektif fonksiyonu (Hata Kareler Toplamını) minimize edelim
     [opt_params, ~, exitflag] = fminsearch(@(params) arima_obj(params, y, p, q, N, m), param0, options);
+    if exitflag <= 0
+        warning('fit_arima:yakinsamaYok', ...
+            'ARMA(%d,%d) optimizasyonu yakınsamadı (exitflag = %d); parametre tahminleri güvenilir olmayabilir.', ...
+            p, q, exitflag);
+    end
+    if any(~isfinite(opt_params))
+        error('fit_arima: ARMA(%d,%d) optimizasyonu sonlu olmayan parametreler üretti.', p, q);
+    end
     
     c_opt = opt_params(1);
     phi_opt = opt_params(2:p+1);
@@ -208,6 +255,9 @@ function [params, logL, AIC] = fit_arima(y, p, q)
     % Optimal Hata Kareler Toplamı ve Hata Varyansı (sigma^2 MLE tahmini)
     ssr_opt = sum(residuals(m+1:end).^2);
     sigma2_opt = ssr_opt / N_eff;
+    if ~isfinite(sigma2_opt) || sigma2_opt <= 0
+        error('fit_arima: ARMA(%d,%d) için geçersiz hata varyansı (%g); AIC hesaplanamaz.', p, q, sigma2_opt);
+    end
     
     % Log-Likelihood hesaplanması
     logL = - (N_eff / 2) * (log(2 * pi) + log(sigma2_opt) + 1);

@@ -5,8 +5,29 @@ pkg load statistics;
 
 graphics_toolkit('qt');
 
-[num, txt, raw] = xlsread('/Users/emre/Documents/src/matlab/hafta6/veri.xlsx');
-veri = num; 
+% Veri dosyası (çalıştırılan dizine göre esneklik sağlandı)
+veri_dosyasi = 'veri.xlsx';
+if ~exist(veri_dosyasi, 'file')
+    veri_dosyasi = fullfile('hafta6', 'veri.xlsx');
+end
+if ~exist(veri_dosyasi, 'file')
+    error('veri.xlsx bulunamadı: betiği hafta6 dizininden veya depo kökünden çalıştırınız.');
+end
+
+try
+    [num, txt, raw] = xlsread(veri_dosyasi);
+catch ME
+    error('%s okunamadı: %s', veri_dosyasi, ME.message);
+end
+
+veri = num(:);
+veri = veri(~isnan(veri));
+if isempty(veri)
+    error('%s içinde dağılım uydurmak için sayısal veri bulunamadı.', veri_dosyasi);
+end
+if any(veri <= 0)
+    error('Üstel/Gamma/Weibull uydurması için tüm gözlemler pozitif olmalı (%d geçersiz değer).', sum(veri <= 0));
+end
 
 num_bins = 30;
 [nn, xx] = hist(veri, num_bins);

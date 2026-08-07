@@ -10,7 +10,17 @@ x1=x1(indeks);
 x2=x2(indeks);
 Y=Y(indeks);
 n = length(Y);
+if n < 4
+    error('Çoklu regresyon için yeterli gözlem yok (NaN temizliği sonrası n = %d).', n);
+end
 X=[ones(n,1) x1 x2];
+
+% X'*X tekil ise inv() sessizce Inf/NaN üretir; önce koşul sayısını kontrol ediyoruz.
+XtX = X' * X;
+kosul = rcond(XtX);
+if ~isfinite(kosul) || kosul < eps
+    error('X''X matrisi tekil veya kötü koşullu (rcond = %g); katsayılar tahmin edilemez.', kosul);
+end
 
 meanX1 = mean(X(:,2));
 meanX2 = mean(X(:,3));
@@ -26,7 +36,7 @@ r1  = sxy1/(sx1*sy);
 r2  = sxy2/(sx2*sy);
 r12 = sxy1/(sx1*sx2);
 
-Btah = inv(X'*X)*X'*Y;
+Btah = XtX \ (X' * Y);
 Ytah = X*Btah;
 
 SSR = sum((Ytah-meanY).^2);
@@ -44,7 +54,7 @@ if Fh>Ftablo
 else
     printf("model anlamlı değildir\n")
 end
-A = inv(X'*X);
+A = inv(XtX);
 SEb0 = sqrt(MSE*A(1,1));
 SEb1 = sqrt(MSE*A(2,2));
 SEb2 = sqrt(MSE*A(3,3));
