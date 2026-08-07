@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  octave:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Octave
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends octave octave-statistics
+
+      - name: Run unit tests
+        run: octave --no-gui --quiet --eval "run_tests"
+        working-directory: tests
