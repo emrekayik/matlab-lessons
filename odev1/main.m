@@ -3,7 +3,8 @@ pkg load statistics;
 
 graphics_toolkit('qt') % Mac için en önerilen görselleştirme motoru
 % dosya okuma
-[num, txt, raw] = xlsread('/Users/emre/Documents/src/matlab/odev1/veri1.xlsx');
+veri_yolu = fullfile(fileparts(mfilename('fullpath')), 'veri1.xlsx');
+[num, txt, raw] = xlsread(veri_yolu);
 disp(raw);
 
 % basliklar

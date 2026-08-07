@@ -5,7 +5,8 @@ pkg load statistics;
 
 graphics_toolkit('qt');
 
-[num, txt, raw] = xlsread('/Users/emre/Documents/src/matlab/hafta6/veri.xlsx');
+veri_yolu = fullfile(fileparts(mfilename('fullpath')), 'veri.xlsx');
+[num, txt, raw] = xlsread(veri_yolu);
 veri = num; 
 
 num_bins = 30;
